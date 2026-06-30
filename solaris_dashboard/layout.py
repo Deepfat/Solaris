@@ -63,6 +63,20 @@ def create_layout():
                 dbc.Col([
                     dbc.Card([
                         dbc.CardBody([
+                            html.H5("⚡ Power Flow (Stacked + Battery %)", className="card-title"),
+                            dcc.Loading(
+                                dcc.Graph(id="power-flow-graph", style={"height": "500px"}),
+                                type="default"
+                            ),
+                        ]),
+                    ]),
+                ], width=12, className="mb-4"),
+            ]),
+
+            dbc.Row([
+                dbc.Col([
+                    dbc.Card([
+                        dbc.CardBody([
                             html.H5("Power Output (W)", className="card-title"),
                             dcc.Loading(
                                 dcc.Graph(id="power-graph", style={"height": "400px"}),

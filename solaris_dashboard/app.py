@@ -17,6 +17,145 @@ from solaris_dashboard.database import (
     get_latest_metrics,
 )
 
+
+def create_power_flow_graph(df):
+    """Create comprehensive power flow graph with stacked areas and overlays."""
+    # Prepare data
+    pv = df[df["metric"] == "pv_power"].sort_values("timestamp")
+    grid = df[df["metric"] == "grid_power"].sort_values("timestamp")
+    battery = df[df["metric"] == "battery_power"].sort_values("timestamp")
+    load = df[df["metric"] == "load_power"].sort_values("timestamp")
+    soc = df[df["metric"] == "soc"].sort_values("timestamp")
+    
+    # Create subplots with secondary y-axis for SOC %
+    fig = make_subplots(
+        specs=[[{"secondary_y": True}]],
+        subplot_titles=("Power Flow (W) & Battery %",)
+    )
+    
+    # Stack areas: positive (generation/discharge) vs negative (consumption/charge)
+    if not pv.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=pv["timestamp"], y=pv["kw"],
+                name="PV Power",
+                mode="lines",
+                line=dict(color="rgba(255, 193, 7, 0)"),
+                fillcolor="rgba(255, 193, 7, 0.6)",
+                fill="tonexty",
+            ),
+            secondary_y=False
+        )
+    
+    if not battery.empty:
+        # Split discharge (positive) and charge (negative)
+        discharge = battery.copy()
+        discharge.loc[discharge["kw"] < 0, "kw"] = 0
+        fig.add_trace(
+            go.Scatter(
+                x=discharge["timestamp"], y=discharge["kw"],
+                name="Battery Discharge",
+                mode="lines",
+                line=dict(color="rgba(76, 175, 80, 0)"),
+                fillcolor="rgba(76, 175, 80, 0.6)",
+                fill="tonexty",
+                stackgroup="positive"
+            ),
+            secondary_y=False
+        )
+        
+        charge = battery.copy()
+        charge["kw"] = charge["kw"].apply(lambda x: max(0, -x))
+        fig.add_trace(
+            go.Scatter(
+                x=charge["timestamp"], y=-charge["kw"],
+                name="Battery Charge",
+                mode="lines",
+                line=dict(color="rgba(33, 150, 243, 0)"),
+                fillcolor="rgba(33, 150, 243, 0.6)",
+                fill="tonexty",
+                stackgroup="negative"
+            ),
+            secondary_y=False
+        )
+    
+    if not grid.empty:
+        # Split export (positive) and import (negative)
+        export = grid.copy()
+        export.loc[export["kw"] < 0, "kw"] = 0
+        fig.add_trace(
+            go.Scatter(
+                x=export["timestamp"], y=export["kw"],
+                name="Grid Export",
+                mode="lines",
+                line=dict(color="rgba(244, 67, 54, 0)"),
+                fillcolor="rgba(244, 67, 54, 0.6)",
+                fill="tonexty",
+                stackgroup="positive"
+            ),
+            secondary_y=False
+        )
+        
+        import_data = grid.copy()
+        import_data["kw"] = import_data["kw"].apply(lambda x: max(0, -x))
+        fig.add_trace(
+            go.Scatter(
+                x=import_data["timestamp"], y=-import_data["kw"],
+                name="Grid Import",
+                mode="lines",
+                line=dict(color="rgba(156, 39, 176, 0)"),
+                fillcolor="rgba(156, 39, 176, 0.6)",
+                fill="tonexty",
+                stackgroup="negative"
+            ),
+            secondary_y=False
+        )
+    
+    if not load.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=load["timestamp"], y=-load["kw"],
+                name="Load Power",
+                mode="lines",
+                line=dict(color="rgba(0, 188, 212, 0)"),
+                fillcolor="rgba(0, 188, 212, 0.6)",
+                fill="tonexty",
+                stackgroup="negative"
+            ),
+            secondary_y=False
+        )
+    
+    # Overlay SOC % on secondary axis
+    if not soc.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=soc["timestamp"], y=soc["kw"],
+                name="Battery %",
+                mode="lines",
+                line=dict(color="rgba(0, 0, 0, 0.7)", width=3),
+                hovertemplate="<b>Battery %</b><br>%{x}<br>%{y:.1f}%<extra></extra>"
+            ),
+            secondary_y=True
+        )
+    
+    fig.update_layout(
+        hovermode="x unified",
+        margin=dict(l=50, r=20, t=40, b=50),
+        template="plotly_white",
+        height=500,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+    )
+    
+    fig.update_xaxes(title_text="Time")
+    fig.update_yaxes(title_text="Power (W)", secondary_y=False)
+    fig.update_yaxes(title_text="Battery (%)", secondary_y=True, range=[0, 100])
+    
+    return fig
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -37,6 +176,7 @@ app.layout = create_layout()
 # Callbacks
 @app.callback(
     [Output("metrics-row", "children"),
+     Output("power-flow-graph", "figure"),
      Output("power-graph", "figure"),
      Output("soc-graph", "figure"),
      Output("energy-graph", "figure"),
@@ -102,6 +242,9 @@ def update_dashboard(n_intervals, btn_1h, btn_6h, btn_24h, btn_7d, btn_30d, time
                 metric_cards.append(
                     create_metric_card("Battery SOC", row["kw"], "%", "primary")
                 )
+
+        # Power flow graph (new comprehensive view)
+        power_flow_fig = create_power_flow_graph(df)
 
         # Power graph
         power_df = df[df["metric"].isin(["pv_power", "battery_power", "grid_power"])]
@@ -189,11 +332,11 @@ def update_dashboard(n_intervals, btn_1h, btn_6h, btn_24h, btn_7d, btn_30d, time
             className="text-muted"
         ) if not state_df.empty else "No state changes"
 
-        return metric_cards, power_fig, soc_fig, energy_fig, freshness_table, state_table
+        return metric_cards, power_flow_fig, power_fig, soc_fig, energy_fig, freshness_table, state_table
 
     except Exception as e:
         logger.error(f"Dashboard update error: {e}")
-        return [], go.Figure(), go.Figure(), go.Figure(), f"Error: {e}", f"Error: {e}"
+        return [], go.Figure(), go.Figure(), go.Figure(), go.Figure(), f"Error: {e}", f"Error: {e}"
 
 
 if __name__ == "__main__":
