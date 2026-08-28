@@ -29,6 +29,12 @@ class TelemetryCache:
             if key in self._data:
                 self._data[key] = (value, ts)
 
+    def get_value(self, key, default=None):
+        """Get the current value of a metric (without timestamp)."""
+        with self._lock:
+            value, ts = self._data.get(key, (default, None))
+            return value if value is not None else default
+
     def summary_1min(self):
         with self._lock:
             return dict(self._data)

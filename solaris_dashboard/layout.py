@@ -1,5 +1,7 @@
 """Dashboard layout definition."""
 
+from datetime import date, timedelta
+
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
@@ -11,12 +13,53 @@ def create_metric_card(metric_name, value, unit="", color="primary"):
     return dbc.Col(
         dbc.Card(
             dbc.CardBody([
-                html.H6(metric_name, className="card-title text-muted"),
-                html.H3(f"{value:.2f} {unit}", className=f"text-{color}"),
-            ]),
-            className="mb-3"
+                html.H6(metric_name, className="card-title text-muted small"),
+                html.H3(f"{value:.1f}", className=f"text-{color} mb-0"),
+                html.Small(unit, className="text-muted"),
+            ], className="py-3 px-3 d-flex flex-column justify-content-center"),
+            className="mb-3",
+            style={"minHeight": "120px"}
         ),
-        width=12, md=6, lg=3
+        width=True
+    )
+
+
+def create_battery_card(soc_value):
+    """Create a battery charge card with colour-coded icon and progress bar."""
+    soc = float(soc_value)
+
+    if soc < 40:
+        color = "danger"
+        icon = "🪫"
+    elif soc < 80:
+        color = "warning"
+        icon = "🔋"
+    else:
+        color = "success"
+        icon = "🔋"
+
+    return dbc.Col(
+        dbc.Card(
+            dbc.CardBody([
+                html.H6("Battery Charge", className="card-title text-muted small"),
+                html.Div([
+                    html.Span(icon, style={"fontSize": "2.5rem", "lineHeight": "1"}),
+                    html.H3(
+                        f" {soc:.1f}%",
+                        className=f"text-{color} mb-0 d-inline align-middle ms-2"
+                    ),
+                ], className="d-flex align-items-center mb-2"),
+                dbc.Progress(
+                    value=soc,
+                    color=color,
+                    style={"height": "6px"},
+                    className="mt-1"
+                ),
+            ], className="py-3 px-3 d-flex flex-column justify-content-center"),
+            className="mb-3",
+            style={"minHeight": "120px"}
+        ),
+        width=True
     )
 
 
@@ -45,16 +88,28 @@ def create_layout():
                 className="mb-4"
             ),
 
-            # Time Range Selector
+            # Date Selector
             dbc.Row(
                 dbc.Col([
-                    dbc.ButtonGroup([
-                        dbc.Button("1H", id="btn-1h", outline=True, color="primary", size="sm", active=True),
-                        dbc.Button("6H", id="btn-6h", outline=True, color="primary", size="sm"),
-                        dbc.Button("24H", id="btn-24h", outline=True, color="primary", size="sm"),
-                        dbc.Button("7D", id="btn-7d", outline=True, color="primary", size="sm"),
-                        dbc.Button("30D", id="btn-30d", outline=True, color="primary", size="sm"),
-                    ], className="mb-3"),
+                    dbc.Row([
+                        dbc.Col([
+                            dbc.Button("Today", id="btn-today", color="primary", size="sm", className="me-2"),
+                        ], width="auto"),
+                        dbc.Col([
+                            dcc.DatePickerSingle(
+                                id="date-picker",
+                                date=date.today(),
+                                min_date_allowed=date.today() - timedelta(days=6),
+                                max_date_allowed=date.today(),
+                                display_format="DD MMM YYYY",
+                                clearable=False,
+                            ),
+                        ], width="auto"),
+                        dbc.Col(
+                            html.Small("Data available for last 7 days", className="text-muted"),
+                            width="auto", className="align-self-center"
+                        ),
+                    ], align="center", className="mb-3"),
                 ], width=12),
             ),
 
@@ -147,8 +202,8 @@ def create_layout():
                 n_intervals=0
             ),
 
-            # Hidden div to store selected time range
-            dcc.Store(id="time-range-store", data={"hours": 1, "type": "1min"}),
+            # Hidden store for selected date
+            dcc.Store(id="time-range-store", data={"date": date.today().isoformat()}),
         ],
         className="py-4"
     )

@@ -73,6 +73,46 @@ powershell -ExecutionPolicy Bypass -File .\powershell\create_SolarisScheduler.ps
 ```
 If you get "Access is denied" error, you need Admin privileges. Right-click PowerShell → Run as Administrator.
 
+### Always-On Server Setup (reboot/update safe)
+
+Use the scheduler installer once, then keep deployments in-place under the same folder (`C:\Projects\Solaris`).
+
+1. Install all tasks (as Admin):
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+& "C:\Projects\Solaris\powershell\create_SolarisAllTasks.ps1"
+```
+
+2. Confirm tasks are present and enabled:
+```powershell
+Get-ScheduledTask -TaskName Solar1Min, Solar15Min, SolarDaily | Select-Object TaskName, State
+```
+
+3. Confirm last/next run info:
+```powershell
+Get-ScheduledTaskInfo -TaskName Solar1Min
+Get-ScheduledTaskInfo -TaskName Solar15Min
+Get-ScheduledTaskInfo -TaskName SolarDaily
+```
+
+4. Reboot validation (one-time):
+    - Reboot server
+    - Re-run `Get-ScheduledTaskInfo` and confirm `LastTaskResult` is `0`
+    - Query latest DB rows to confirm writes continued after reboot
+
+5. After code/venv updates:
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+# pull/update code + dependencies here
+& "C:\Projects\Solaris\powershell\create_SolarisAllTasks.ps1"
+```
+Re-running the installer safely replaces tasks with current paths/settings.
+
+Notes:
+- Tasks run as `SYSTEM` and do not require user logon.
+- Tasks now set working directory to project root so `.env` loads correctly.
+- Failed task runs auto-retry (up to 3 attempts).
+
 **Features:**
 - ✅ **Freshness check**: Validates MQTT data < 5 min old before write (prevents stale data DB pollution)
 - ✅ **Staleness logging**: Logs FRESH/STALE events to `data_freshness_log` table for auditing

@@ -72,6 +72,11 @@ class MQTTBroker:
                 "Grid_Power": "grid_power",
                 "Invertor_Power": "battery_power",  # Close estimate
                 "EPS_Power": "load_power",  # Load power from EPS
+                "Load_Power": "load_power",  # Alternative name
+                "Total_Load_Power": "load_power",
+                "U_Pload": "load_power",  # Common GivEnergy naming
+                "AC_Load_Power": "load_power",
+                "p_load_demand": "load_power",  # GivEnergy actual field for house consumption
                 "Import_Power": "grid_import",
                 "Export_Power": "grid_export",
                 

@@ -7,11 +7,11 @@ from plotly.subplots import make_subplots
 import plotly.graph_objects as go
 import pandas as pd
 
-from solaris_dashboard.layout import create_layout, create_metric_card
+from datetime import date, datetime
+
+from solaris_dashboard.layout import create_layout, create_metric_card, create_battery_card
 from solaris_dashboard.database import (
-    query_summary_1min,
-    query_summary_15min,
-    query_summary_daily,
+    query_summary_1min_for_date,
     query_state_changes,
     query_freshness_log,
     get_latest_metrics,
@@ -181,67 +181,56 @@ app.layout = create_layout()
      Output("soc-graph", "figure"),
      Output("energy-graph", "figure"),
      Output("freshness-table", "children"),
-     Output("state-changes-table", "children")],
+     Output("state-changes-table", "children"),
+     Output("date-picker", "date")],
     [Input("interval-component", "n_intervals"),
-     Input("btn-1h", "n_clicks"),
-     Input("btn-6h", "n_clicks"),
-     Input("btn-24h", "n_clicks"),
-     Input("btn-7d", "n_clicks"),
-     Input("btn-30d", "n_clicks")],
+     Input("btn-today", "n_clicks"),
+     Input("date-picker", "date")],
     State("time-range-store", "data"),
     prevent_initial_call=False
 )
-def update_dashboard(n_intervals, btn_1h, btn_6h, btn_24h, btn_7d, btn_30d, time_range):
+def update_dashboard(n_intervals, btn_today, picked_date, time_range):
     """Update all dashboard components."""
     try:
-        # Determine which button was clicked
         from dash import ctx
+        selected_date = date.today()
+
         if ctx.triggered:
             trigger_id = ctx.triggered[0]["prop_id"].split(".")[0]
-            if trigger_id == "btn-1h":
-                time_range = {"hours": 1, "type": "1min"}
-            elif trigger_id == "btn-6h":
-                time_range = {"hours": 6, "type": "1min"}
-            elif trigger_id == "btn-24h":
-                time_range = {"hours": 24, "type": "1min"}
-            elif trigger_id == "btn-7d":
-                time_range = {"days": 7, "type": "15min"}
-            elif trigger_id == "btn-30d":
-                time_range = {"days": 30, "type": "daily"}
-
-        # Query data based on time range
-        if "hours" in time_range:
-            hours = time_range["hours"]
-            df = query_summary_1min(hours=hours)
-        else:
-            days = time_range.get("days", 7)
-            if time_range.get("type") == "15min":
-                df = query_summary_15min(days=days)
+            if trigger_id == "btn-today":
+                selected_date = date.today()
+            elif trigger_id == "date-picker" and picked_date:
+                selected_date = date.fromisoformat(picked_date[:10])
             else:
-                df = query_summary_daily(days=days)
+                # interval refresh - keep current date
+                selected_date = date.fromisoformat(time_range.get("date", date.today().isoformat()))
+        
+        time_range = {"date": selected_date.isoformat()}
+        df = query_summary_1min_for_date(selected_date)
 
         # Get latest metrics
         latest = get_latest_metrics()
         
         # Create metric cards
+        # Build lookup for quick access by metric name
+        latest_lookup = {row["metric"]: row for _, row in latest.iterrows()}
+
+        # Fixed order: Battery Charge, Solar Panel Power, House Consumption, Grid Power
         metric_cards = []
-        for _, row in latest.iterrows():
-            if row["metric"] == "pv_power":
-                metric_cards.append(
-                    create_metric_card("PV Power", row["kw"], "W", "success")
-                )
-            elif row["metric"] == "battery_power":
-                metric_cards.append(
-                    create_metric_card("Battery Power", row["kw"], "W", "warning")
-                )
-            elif row["metric"] == "grid_power":
-                metric_cards.append(
-                    create_metric_card("Grid Power", row["kw"], "W", "info")
-                )
-            elif row["metric"] == "soc":
-                metric_cards.append(
-                    create_metric_card("Battery SOC", row["kw"], "%", "primary")
-                )
+        card_defs = [
+            ("battery_power",  "Battery Power",        "W", "primary"),
+            ("pv_power",       "Solar Panel Power",    "W", "success"),
+            ("load_power",     "House Consumption",    "W", "warning"),
+            ("grid_power",     "Grid Power",           "W", "info"),
+        ]
+        # Battery charge card first with special styling
+        soc_row = latest_lookup.get("soc")
+        soc_value = soc_row["kw"] if soc_row is not None else 0.0
+        metric_cards = [create_battery_card(soc_value)]
+        for metric_key, label, unit, color in card_defs:
+            row = latest_lookup.get(metric_key)
+            value = row["kw"] if row is not None else 0.0
+            metric_cards.append(create_metric_card(label, value, unit, color))
 
         # Power flow graph (new comprehensive view)
         power_flow_fig = create_power_flow_graph(df)
@@ -332,11 +321,11 @@ def update_dashboard(n_intervals, btn_1h, btn_6h, btn_24h, btn_7d, btn_30d, time
             className="text-muted"
         ) if not state_df.empty else "No state changes"
 
-        return metric_cards, power_flow_fig, power_fig, soc_fig, energy_fig, freshness_table, state_table
+        return metric_cards, power_flow_fig, power_fig, soc_fig, energy_fig, freshness_table, state_table, selected_date.isoformat()
 
     except Exception as e:
         logger.error(f"Dashboard update error: {e}")
-        return [], go.Figure(), go.Figure(), go.Figure(), go.Figure(), f"Error: {e}", f"Error: {e}"
+        return [], go.Figure(), go.Figure(), go.Figure(), go.Figure(), f"Error: {e}", f"Error: {e}", date.today().isoformat()
 
 
 if __name__ == "__main__":

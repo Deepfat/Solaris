@@ -53,6 +53,22 @@ def query_summary_1min(hours=24):
     return pd.read_sql(query, engine)
 
 
+def query_summary_1min_for_date(selected_date):
+    """Get all 1-minute summary data for a specific date (full day 00:00–23:59)."""
+    engine = get_engine()
+    day_start = datetime(selected_date.year, selected_date.month, selected_date.day, 0, 0, 0)
+    day_end = datetime(selected_date.year, selected_date.month, selected_date.day, 23, 59, 59)
+
+    query = f"""
+    SELECT timestamp, metric, kw, cumulative_kwh
+    FROM dbo.summary_1min
+    WHERE timestamp >= '{day_start.isoformat()}' AND timestamp <= '{day_end.isoformat()}'
+    ORDER BY timestamp ASC
+    """
+
+    return pd.read_sql(query, engine)
+
+
 def query_summary_15min(days=7):
     """Get last N days of 15-minute summary data."""
     engine = get_engine()
