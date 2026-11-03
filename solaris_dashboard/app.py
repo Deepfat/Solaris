@@ -1,7 +1,7 @@
 """Solaris Dashboard - Real-time GivEnergy telemetry visualization."""
 
 import logging
-from dash import Dash, callback, Input, Output, State
+from dash import Dash, callback, Input, Output, State, no_update
 import dash_bootstrap_components as dbc
 from plotly.subplots import make_subplots
 import plotly.graph_objects as go
@@ -139,11 +139,12 @@ def create_power_flow_graph(df):
         )
     
     fig.update_layout(
+        uirevision="keep",
         hovermode="x unified",
-        margin=dict(l=50, r=20, t=40, b=50),
+        margin=dict(l=50, r=20, t=90, b=50),
         template="plotly_white",
-        height=500,
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+        height=520,
+        legend=dict(orientation="h", yanchor="bottom", y=1.12, xanchor="right", x=1)
     )
     
     fig.update_xaxes(title_text="Time")
@@ -170,7 +171,7 @@ app = Dash(
 )
 
 # Set app layout
-app.layout = create_layout()
+app.layout = create_layout  # callable: evaluated per page load so "today" is current
 
 
 # Callbacks
@@ -202,8 +203,12 @@ def update_dashboard(n_intervals, btn_today, picked_date, time_range):
             elif trigger_id == "date-picker" and picked_date:
                 selected_date = date.fromisoformat(picked_date[:10])
             else:
-                # interval refresh - keep current date
-                selected_date = date.fromisoformat(time_range.get("date", date.today().isoformat()))
+                # interval refresh - only refresh while viewing today
+                if picked_date:
+                    selected_date = date.fromisoformat(picked_date[:10])
+                if selected_date != date.today():
+                    # viewing history - pause auto-refresh until today is selected
+                    return (no_update,) * 8
         
         time_range = {"date": selected_date.isoformat()}
         df = query_summary_1min_for_date(selected_date)
@@ -251,6 +256,7 @@ def update_dashboard(n_intervals, btn_today, picked_date, time_range):
                     )
                 )
         power_fig.update_layout(
+            uirevision="keep",
             hovermode="x unified",
             margin=dict(l=50, r=20, t=20, b=50),
             template="plotly_white"
@@ -292,6 +298,7 @@ def update_dashboard(n_intervals, btn_today, picked_date, time_range):
                     )
                 )
         energy_fig.update_layout(
+            uirevision="keep",
             hovermode="x unified",
             margin=dict(l=50, r=20, t=20, b=50),
             template="plotly_white"
