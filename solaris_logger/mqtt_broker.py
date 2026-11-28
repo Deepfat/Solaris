@@ -63,7 +63,8 @@ class MQTTBroker:
         else:
             # Scalar value (float, int, string) — use topic name as field
             # e.g., GivEnergy/.../raw/invertor/i_battery -> i_battery
-            field = msg.topic.split("/")[-1]
+            topic_parts = msg.topic.split("/")
+            field = topic_parts[-1]
             
             # Map GivEnergy field names to cache keys
             field_mapping = {
@@ -80,10 +81,6 @@ class MQTTBroker:
                 "Import_Power": "grid_import",
                 "Export_Power": "grid_export",
                 
-                # Battery
-                "Battery_SOC": "soc",
-                "f_soc": "soc",
-                
                 # State
                 "inverter_status": "inverter_state",
                 "Invertor_Status": "inverter_state",
@@ -99,6 +96,10 @@ class MQTTBroker:
             }
             
             mapped_field = field_mapping.get(field, field)  # Use mapping if exists, else original
+            if topic_parts[-3:] == ["Power", "Power", "SOC"]:
+                mapped_field = "soc"
+            elif mapped_field == "soc":
+                return
             
             # Only update if we recognize the field
             if mapped_field in ["pv_power", "grid_power", "battery_power", "load_power", "soc", "inverter_state", "battery_mode", "grid_import", "grid_export", "today_pv_energy", "today_grid_export", "today_grid_import", "today_batt_charge", "today_batt_discharge", "today_load_energy"]:

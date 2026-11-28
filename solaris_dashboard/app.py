@@ -230,7 +230,7 @@ def update_dashboard(n_intervals, btn_today, picked_date, time_range):
         ]
         # Battery charge card first with special styling
         soc_row = latest_lookup.get("soc")
-        soc_value = soc_row["kw"] if soc_row is not None else 0.0
+        soc_value = soc_row["kw"] if soc_row is not None else None
         metric_cards = [create_battery_card(soc_value)]
         for metric_key, label, unit, color in card_defs:
             row = latest_lookup.get(metric_key)

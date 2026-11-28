@@ -26,6 +26,19 @@ def create_metric_card(metric_name, value, unit="", color="primary"):
 
 def create_battery_card(soc_value):
     """Create a battery charge card with colour-coded icon and progress bar."""
+    if soc_value is None:
+        return dbc.Col(
+            dbc.Card(
+                dbc.CardBody([
+                    html.H6("Battery Charge", className="card-title text-muted small"),
+                    html.H3("Unavailable", className="text-muted mb-0"),
+                ], className="py-3 px-3 d-flex flex-column justify-content-center"),
+                className="mb-3",
+                style={"minHeight": "120px"}
+            ),
+            width=True
+        )
+
     soc = float(soc_value)
 
     if soc < 40:

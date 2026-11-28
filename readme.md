@@ -185,7 +185,7 @@ Shows all MQTT messages for 30s (Ctrl+C to stop).
 GivEnergy MQTT field names don't match cache keys. Automatic mapping converts:
 - `PV_Power` → `pv_power`
 - `Grid_Power` → `grid_power`
-- `Battery_SOC` → `soc`
+- `Power/Power/SOC` → `soc` (whole-system state of charge; individual battery SOC is not used)
 - `Invertor_Status` → `inverter_state`
 
 See `solaris_logger/mqtt_broker.py` for full mapping table.
@@ -206,7 +206,7 @@ WHERE event_type='STALE' ORDER BY timestamp DESC;
 GivEnergy MQTT field names are automatically mapped to cache keys:
 - `PV_Power` → `pv_power`
 - `Grid_Power` → `grid_power`
-- `Battery_SOC` → `soc`
+- `Power/Power/SOC` → `soc` (whole-system state of charge)
 - `Invertor_Status` → `inverter_state`
 
 To troubleshoot MQTT topics on your broker:

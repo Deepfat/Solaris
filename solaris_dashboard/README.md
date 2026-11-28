@@ -92,6 +92,8 @@ New-NetFirewallRule -DisplayName "Solaris Dashboard 8050" -Direction Inbound -Pr
 - **Live Metrics** — PV Power, Battery Power, Grid Power, Battery SOC
 - **Power Output Graph** — Real-time power flows (1H, 6H, 24H, 7D, 30D views)
 - **Battery SOC Trend** — State of charge over time
+- Battery SOC uses the inverter's whole-system `Power/Power/SOC` MQTT reading.
+  Previously recorded individual-battery SOC values remain in historical charts.
 - **Cumulative Energy** — kWh generation tracking
 - **Data Freshness Audit** — MQTT staleness events
 - **State Changes** — Inverter mode transitions
