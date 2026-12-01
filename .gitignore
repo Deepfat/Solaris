@@ -11,8 +11,8 @@ __pycache__/
 # ------------------------------------------------------------
 venv/
 .venv/
-.env        # your real secrets file (flat file)
-.env/       # if you ever use a folder
+.env
+.env/
 
 # ------------------------------------------------------------
 # EDITOR / IDE
